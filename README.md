@@ -4,7 +4,9 @@ Plans winter errands for people on oxaliplatin, and learns how much cold each pe
 
 Oxaliplatin is given for colon and rectal cancer. After an infusion, cold air and cold metal can set off tingling, numbness or pain in the hands, mouth and throat. The FDA label says this acute neuropathy appears within hours to two days, resolves within 14 days, often comes back with the next dose, and was seen in about 56% of patients given oxaliplatin with fluorouracil and leucovorin.
 
-Leaflets say to avoid the cold. They cannot say whether Tuesday at 11 is better than Monday at 8, or how cold is too cold for you. Warm Window answers both.
+It is worse in winter. At a Danish hospital, 17 of 31 patients (55%) starting this treatment in winter already had their oxaliplatin dose changed by the second cycle, against 4 (13%) in summer ([Altaf et al., 2014](https://pubmed.ncbi.nlm.nih.gov/25012613/)).
+
+Patients have two tools today. A leaflet says to avoid the cold. A weather app shows the temperature. Neither can say whether Tuesday at 11 is better than Monday at 8 for this person, or how cold is too cold for them. Warm Window answers both. Phone-based symptom reporting during oxaliplatin treatment has been tried in a Swedish study ([Drott et al., 2018](https://pubmed.ncbi.nlm.nih.gov/30339148/)); we found no tool that joins those reports to a forecast.
 
 ![The two-week view](docs/app.png)
 

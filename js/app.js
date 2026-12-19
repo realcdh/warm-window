@@ -37,7 +37,7 @@ const shortDate = (iso) => new Date(iso + "T00:00Z").toLocaleDateString("en-US",
 const clock = (h) => `${h % 12 || 12}\u00a0${h % 24 < 12 ? "am" : "pm"}`;
 const when = (i) => {
   const gap = Math.floor(i / 24) - Math.floor(idx(now().date, 0) / 24);
-  const name = gap === 0 ? "today" : gap === 1 ? "tomorrow" : weekday(dateAt(i));
+  const name = gap === 0 ? "today" : gap === 1 ? "tomorrow" : gap > 6 ? `${weekday(dateAt(i), "short")}, ${shortDate(dateAt(i))}` : weekday(dateAt(i));
   return `${name} at ${clock(i % 24)}`;
 };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
