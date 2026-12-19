@@ -1,0 +1,13 @@
+{
+  "name": "warm-window",
+  "version": "1.0.0",
+  "description": "Plans errands around cold for people on oxaliplatin, and learns each person's own cold line from a one-tap log.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "python3 -m http.server 8123",
+    "test": "node --test test/*.test.js",
+    "eval:fetch": "node eval/fetch.js",
+    "eval": "node eval/run.js"
+  }
+}

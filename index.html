@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warm Window: plan winter errands around oxaliplatin cold sensitivity</title>
+<meta name="description" content="For people on oxaliplatin: find the least cold hour for each errand, and learn your own cold line from a one-tap log.">
+<meta name="theme-color" content="#12233f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312233f'/%3E%3Crect x='8' y='7' width='16' height='18' rx='2' fill='%23ffb547'/%3E%3Cpath d='M16 7v18M8 16h16' stroke='%2312233f' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="Warm Window, home"><span class="pane" aria-hidden="true"></span>Warm Window</a>
+  <nav>
+    <button id="unit" type="button" class="quiet" aria-label="Switch temperature unit"></button>
+    <button id="openSetup" type="button" class="quiet" hidden>Infusion and city</button>
+    <button id="print" type="button" class="quiet" hidden>Page for my care team</button>
+  </nav>
+</header>
+
+<main id="welcome" hidden>
+  <div class="intro">
+    <h1>On oxaliplatin, cold can hurt. Pick a better hour to go out.</h1>
+    <p>After each infusion, cold air and cold metal can set off tingling in the hands, mouth and throat for up to two weeks. Tell Warm Window when your infusion was and what you need to do. It finds the smallest change to your plans that keeps you out of the worst cold, and learns from how each trip went.</p>
+    <p><button id="example" type="button" class="main">Try it with an example patient</button></p>
+  </div>
+  <form id="setup" class="card">
+    <h2>Start with your own dates</h2>
+    <label>Day of your last or next infusion <input type="date" id="infusion" required></label>
+    <label>City <input type="search" id="city" autocomplete="off" placeholder="Type a city" required aria-controls="cityList"></label>
+    <ul id="cityList" class="choices" hidden></ul>
+    <div class="pair">
+      <label>Out no earlier than <select id="open"></select></label>
+      <label>Back home by <select id="close"></select></label>
+    </div>
+    <p id="setupError" class="error" role="alert" hidden></p>
+    <button class="main" type="submit">Show my two weeks</button>
+    <p class="fine">No account. Your dates, errands and logs stay in this browser. Only a rounded map position goes to the weather service.</p>
+  </form>
+  <div id="preview" aria-hidden="true"></div>
+</main>
+
+<main id="app" hidden>
+  <div id="exampleBar" class="example" hidden>
+    <span><b>Example.</b> The patient and the symptom logs are made up. The weather is the real Minneapolis forecast of December 20, 2026.</span>
+    <span class="acts"><button id="step" type="button">Go to the next day</button><button id="leave" type="button">Use my own dates</button></span>
+  </div>
+  <p id="stale" class="error" role="status" hidden></p>
+
+  <section class="sky" aria-labelledby="headline">
+    <p id="dayline" class="dayline"></p>
+    <h1 id="headline"></h1>
+    <div class="scroll" tabindex="0" aria-label="Feels-like temperature for the 14 days after infusion, scrollable"><div id="chart"></div></div>
+    <ul class="key">
+      <li><i class="k-curve"></i>Feels-like temperature, thick in your going-out hours</li>
+      <li><i class="k-line"></i>Your cold line</li>
+      <li><i class="k-plan"></i>Time you planned</li>
+      <li><i class="k-go"></i>Suggested time</li>
+    </ul>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="errandsH">
+      <h2 id="errandsH">Errands</h2>
+      <div id="errands"></div>
+      <form id="add" class="card add">
+        <h3>Add an errand</h3>
+        <label class="wide">What is it? <input id="ename" maxlength="40" required placeholder="Pharmacy pickup"></label>
+        <label>Day <select id="eday"></select></label>
+        <label>Leave at <select id="ehour"></select></label>
+        <label>Time out <select id="elen"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option></select></label>
+        <label>Can it move? <select id="eflex"><option value="1">Up to a day</option><option value="0">Same day only</option><option value="2">Up to two days</option><option value="-1">No</option></select></label>
+        <button type="submit" class="main">Find a time</button>
+      </form>
+    </section>
+    <aside>
+      <section id="ask" class="card ask" hidden aria-live="polite"></section>
+      <section id="urgent" class="card urgent" hidden role="alert"></section>
+      <section class="card" aria-labelledby="lineH">
+        <h2 id="lineH">Your cold line</h2>
+        <div id="line"></div>
+      </section>
+      <section class="card label" aria-labelledby="labelH">
+        <h2 id="labelH">Before you go out</h2>
+        <ul id="tips"></ul>
+        <p class="fine">Quoted from the FDA-approved patient information for oxaliplatin. <a href="https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=11377169-7986-45b1-8298-6f0533efa3c3" rel="noopener">Read it on DailyMed</a></p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<section id="sheet" aria-hidden="true"></section>
+
+<footer>
+  <p><b>Not medical advice.</b> Warm Window plans errands. It does not diagnose, and it never suggests changing a dose or a treatment date. Do not go out in the cold to test your line. Ask your oncology team about any symptom.</p>
+  <p>Weather by <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (CC BY 4.0). Warm Window has not been tested with patients.</p>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
