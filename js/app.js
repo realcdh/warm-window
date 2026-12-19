@@ -1,4 +1,4 @@
-import { CYCLE_DAYS, learn, chance, coldLine, interval, coldest, suggest, forecastSd } from "./engine.js";
+import { CYCLE_DAYS, learn, chance, coldLine, interval, coldest, suggest, safeLine, MIN_LOGS, forecastSd } from "./engine.js";
 import { findCity, getWeather, cycleSeries, dayNumber } from "./weather.js";
 import { TIPS, REPORT, EMERGENCY } from "./label.js";
 
@@ -52,11 +52,14 @@ function view() {
   const series = cycleSeries(state.weather, state.infusion);
   const model = learn(state.logs);
   const lines = {};
-  for (let d = 0; d < CYCLE_DAYS; d++) lines[d] = coldLine(model, d, forecastSd(Math.max(0, d - today)));
-  const items = state.errands.filter((e) => !e.done).map((e) => {
+  for (let d = 0; d < CYCLE_DAYS; d++) lines[d] = safeLine(state.logs, model, d, forecastSd(Math.max(0, d - today)), state.infusion);
+  const busy = []; // fixed and accepted times first, then the rest in order, so two errands never get one slot
+  const firm = (e) => e.chosen != null || e.keep || e.flex < 0;
+  const items = state.errands.filter((e) => !e.done).sort((a, b) => firm(b) - firm(a) || idx(a.date, a.hour) - idx(b.date, b.hour)).map((e) => {
     const plannedIdx = idx(e.date, e.hour);
-    const s = suggest({ index: plannedIdx, hours: e.hours, flexDays: e.flex }, series, model, { open: state.open, close: state.close, now: Math.ceil(nowIdx), today, lines });
+    const s = suggest({ index: plannedIdx, hours: e.hours, flexDays: e.flex }, series, model, { open: state.open, close: state.close, now: Math.ceil(nowIdx), today, lines, busy });
     const at = e.chosen ?? (e.keep ? plannedIdx : s ? s.index : plannedIdx);
+    busy.push([at, at + e.hours]);
     return { e, plannedIdx, s, at, settled: e.chosen != null || e.keep };
   }).sort((a, b) => a.at - b.at);
   const over = (x) => (x.settled ? x.at : x.plannedIdx) + x.e.hours <= nowIdx;
@@ -110,10 +113,10 @@ function chart(v) {
     }
     const w = e.name.length * 8.4 + 8;
     const lx = Math.max(L + w / 2, Math.min(W - R - w / 2, x));
-    const lane = lx - w / 2 > ends[0] ? 0 : 1;
-    ends[lane] = lx + w / 2 + 10;
+    const lane = ends.findIndex((x1) => lx - w / 2 > x1); // -1: no room, the card below still names it
+    if (lane >= 0) ends[lane] = lx + w / 2 + 10;
     const ly = lane ? 42 : 18;
-    s += `<path d="M${x} ${ly + 6}V${y - 12}" stroke="#ffb547" stroke-width="1.5" opacity=".75"/><text x="${lx}" y="${ly}" text-anchor="middle" fill="#ffd79a" font-size="15.5" font-weight="600" paint-order="stroke" stroke="#12233f" stroke-width="5">${esc(e.name)}</text>`;
+    if (lane >= 0) s += `<path d="M${x} ${ly + 6}V${y - 12}" stroke="#ffb547" stroke-width="1.5" opacity=".75"/><text x="${lx}" y="${ly}" text-anchor="middle" fill="#ffd79a" font-size="15.5" font-weight="600" paint-order="stroke" stroke="#12233f" stroke-width="5">${esc(e.name)}</text>`;
     s += at === plannedIdx && !(sug && sug.why !== "clears")
       ? `<g><circle cx="${x}" cy="${y}" r="9" fill="#ffb547"/><path d="M${x - 4} ${y}l3 3.4 5.4-6.6" fill="none" stroke="#12233f" stroke-width="2.4"/></g>`
       : at === plannedIdx ? `<circle cx="${x}" cy="${y}" r="7" fill="#12233f" stroke="#fff" stroke-width="2.8"/>`
@@ -125,7 +128,7 @@ function chart(v) {
 // ---------- text blocks
 function headline(v) {
   if (v.today < 0) return `Your infusion is ${when(idx(state.infusion, 9)).split(" at ")[0]}. Add the errands that come after it.`;
-  if (v.today >= CYCLE_DAYS) return "Two weeks have passed since that infusion. Enter the next date when you have it.";
+  if (v.today >= CYCLE_DAYS) return "Two weeks have passed. Cold symptoms that are still there are worth a call to your care team.";
   const x = v.items[0];
   if (!x) return v.past.length ? "How did your last trip go?" : "Add an errand to find its best hour.";
   const n = x.e.name;
@@ -167,9 +170,10 @@ function errandCard({ e, plannedIdx, s, at, settled }, v) {
   return `<article class="errand" data-id="${e.id}"><header><h3>${esc(e.name)}</h3><button data-act="drop" aria-label="Remove ${esc(e.name)}">Remove</button></header>${body}<p class="why">${why}</p>${acts ? `<div class="acts2">${acts}</div>` : ""}</article>`;
 }
 
+const words = { none: "no symptoms", tingle: "tingling, numbness or pain", throat: "trouble swallowing or a tight jaw", breath: "trouble breathing or a tight chest" };
 function lineCard(v) {
   const d = Math.max(0, Math.min(CYCLE_DAYS - 1, v.today));
-  const q = interval(v.model, d), line = coldLine(v.model, d, 0), n = state.logs.length;
+  const q = interval(v.model, d), line = safeLine(state.logs, v.model, d, 0, state.infusion), n = state.logs.length;
   const yes = state.logs.filter((l) => l.reacted).length;
   const W = 400, H = 178, lo = -24, hi = 12;
   const px = (c) => 14 + ((Math.max(lo, Math.min(hi, c)) - lo) / (hi - lo)) * (W - 28);
@@ -188,11 +192,11 @@ function lineCard(v) {
   }
   for (const c of state.unit === "F" ? [0, 20, 40].map((f) => (f - 32) / 1.8) : [-20, -10, 0, 10]) g += `<text x="${px(c)}" y="152" text-anchor="middle" font-size="14" fill="#4b5b75">${temp(c)}</text>`;
   g += `<circle cx="20" cy="170" r="5.5" fill="#a63a1f"/><text x="31" y="175" font-size="14" fill="#17233a">symptoms</text><circle cx="118" cy="170" r="4.6" fill="#fff" stroke="#23599c" stroke-width="2.2"/><text x="129" y="175" font-size="14" fill="#17233a">no symptoms</text></svg>`;
-  const learning = n < 4 || !yes || yes === n;
+  const learning = n < MIN_LOGS || !yes || yes === n;
   const note = learning
     ? `With ${n === 1 ? "1 trip" : `${n} trips`} logged, Warm Window assumes the cold will bother you and looks for the least cold hour. It needs a few trips that went well and a few that did not.`
     : `From your ${n} logged trips. Above this, the model expects symptoms on fewer than 1 trip in 5. Symptoms become as likely as not somewhere between ${temp(q.low)} and ${temp(q.high)} (shaded).`;
-  return `<p class="big">${learning ? "Still learning" : temp(line)}</p><p>${learning ? `starting guess ${temp(line)} ` : ""}${v.today >= 0 && v.today < CYCLE_DAYS ? "feels-like, for today" : "feels-like"}</p>${g}<p class="fine">${note} Days further out get a higher line, because their forecast is less certain.</p><p style="margin-top:.7rem"><button class="plain" type="button" id="logOther">Log a trip I already made</button></p>`;
+  return `<p class="big">${learning ? "Still learning" : temp(line)}</p><p>${learning ? `starting guess ${temp(line)} ` : ""}${v.today >= 0 && v.today < CYCLE_DAYS ? "feels-like, for today" : "feels-like"}</p>${g}<p class="fine">${note} Days further out get a higher line, because their forecast is less certain.</p>${v.today < 0 ? "" : `<p style="margin-top:.7rem"><button class="plain" type="button" id="logOther">Log a trip I already made</button></p>`}<details class="mine"><summary>My logged trips (${n})</summary><ul>${state.logs.map((l, i) => `<li>${shortDate(l.date)}, ${clock(l.hour)}, ${temp(l.feels)}: ${words[l.kind]} <button type="button" data-unlog="${i}" aria-label="Remove the log of ${shortDate(l.date)}">Remove</button></li>`).join("")}</ul><button type="button" class="plain" data-wipe>Delete everything on this device</button></details>`;
 }
 
 function askCard(v) {
@@ -202,7 +206,7 @@ function askCard(v) {
   const i = x.settled ? x.at : x.plannedIdx;
   return `<h2>How did it go?</h2><p><b>${esc(x.e.name)}</b>, ${weekday(dateAt(i))} at ${clock(i % 24)}${coldest(v.series, i, x.e.hours) == null ? "" : `, felt like ${temp(coldest(v.series, i, x.e.hours))}`}.</p>${answers(x.e.id)}`;
 }
-const answers = (id) => `<div class="acts2" data-id="${id}"><button class="plain" data-log="none">No cold symptoms</button><button class="plain" data-log="tingle">Tingling, numbness or pain</button><button class="plain" data-log="throat">Trouble breathing, swallowing, or a tight jaw or chest</button><button class="plain" data-log="skip">I did not go</button></div>`;
+const answers = (id) => `<div class="acts2" data-id="${id}"><button class="plain" data-log="none">No cold symptoms</button><button class="plain" data-log="tingle">Tingling, numbness or pain</button><button class="plain" data-log="throat">Trouble swallowing, or a tight jaw</button><button class="plain" data-log="breath">Trouble breathing, throat closing, or a tight chest</button><button class="plain" data-log="skip">I did not go</button></div>`;
 
 // ---------- render
 function render() {
@@ -243,13 +247,14 @@ function record(x, v, kind, index, name, len) {
   else if (feels == null) undoLog = null;
   else {
     const reacted = kind !== "none";
-    state.logs.push({ name, date: dateAt(index), hour: index % 24, hours: len, day: Math.floor(index / 24), feels, reacted, kind });
+    state.logs.push({ name, date: dateAt(index), hour: index % 24, hours: len, day: Math.floor(index / 24), feels, reacted, kind, severe: kind === "throat" || kind === "breath", infusion: state.infusion });
     const d = Math.max(0, Math.min(13, v.today));
-    const before = coldLine(v.model, d), after = coldLine(learn(state.logs), d);
+    const before = safeLine(state.logs.slice(0, -1), v.model, d, 0, state.infusion), after = safeLine(state.logs, learn(state.logs), d, 0, state.infusion);
     undoLog = { id: x?.id, text: Math.abs(after - before) < 0.3 ? `Your cold line stays near ${temp(after)}.` : `Your cold line moved from ${temp(before)} to ${temp(after)}.` };
   }
-  if (kind === "throat") {
-    $("urgent").innerHTML = `<h2>Call your care team now</h2><p>The patient information for oxaliplatin says to get emergency help right away if you:</p><ul>${EMERGENCY.map((t) => `<li>${t}</li>`).join("")}</ul><p>For trouble swallowing or a tight jaw, it says to tell your doctor right away.</p><button class="plain" type="button" data-close>Close</button>`;
+  if (kind === "throat" || kind === "breath") {
+    const signs = `<p>The patient information for oxaliplatin says to get emergency help right away if you:</p><ul>${EMERGENCY.map((t) => `<li>${t}</li>`).join("")}</ul>`;
+    $("urgent").innerHTML = `${kind === "breath" ? `<h2>Get emergency help now</h2>${signs}` : `<h2>Call your care team now</h2><p>Tell your doctor about trouble swallowing or a tight jaw right away.</p>${signs}`}<button class="plain" type="button" data-close>Close</button>`;
     $("urgent").hidden = false;
   }
 }
@@ -266,6 +271,7 @@ $("errands").addEventListener("click", (ev) => {
   if (act === "drop") state.errands = state.errands.filter((e) => e.id !== id);
   if (act === "ics") return calendar(x);
   render();
+  (document.querySelector(`[data-id="${id}"] .acts2 button`) ?? $("ename")).focus({ preventScroll: true });
 });
 $("ask").addEventListener("click", (ev) => {
   const kind = ev.target.dataset?.log;
@@ -276,9 +282,11 @@ $("ask").addEventListener("click", (ev) => {
     const e = state.errands.find((q) => q.id === undoLog.id);
     if (e) delete e.done;
     undoLog = null;
+    $("urgent").hidden = true;
   } else if (kind === "cancel") {
     delete $("ask").dataset.form;
   } else if ($("ask").dataset.form) {
+    if (idx($("lday").value, +$("lhour").value) + +$("llen").value > v.nowIdx) { $("lerr").hidden = false; return; }
     record(null, v, kind, idx($("lday").value, +$("lhour").value), "Other trip", +$("llen").value);
     delete $("ask").dataset.form;
   } else {
@@ -290,6 +298,13 @@ $("ask").addEventListener("click", (ev) => {
 });
 $("urgent").addEventListener("click", (ev) => { if ("close" in (ev.target.dataset ?? {})) $("urgent").hidden = true; });
 $("line").addEventListener("click", (ev) => {
+  const { unlog, wipe } = ev.target.dataset ?? {};
+  if (unlog != null) { state.logs.splice(+unlog, 1); undoLog = null; render(); $("line").querySelector("details").open = true; return; }
+  if (wipe != null) {
+    if (!confirm("Delete your dates, errands and logs from this device? This cannot be undone.")) return;
+    if (!example) localStorage.removeItem(KEY);
+    return leave();
+  }
   if (ev.target.id !== "logOther") return;
   const v = view();
   const days = Array.from({ length: Math.max(0, Math.min(v.today, 13) + 1) }, (_, d) => dateAt(d * 24)).reverse();
@@ -297,12 +312,13 @@ $("line").addEventListener("click", (ev) => {
   undoLog = null;
   $("ask").dataset.form = "1";
   $("ask").hidden = false;
-  $("ask").innerHTML = `<h2>Log a trip</h2><div class="pair"><label>Day <select id="lday">${days.map((iso) => `<option value="${iso}">${weekday(iso, "short")}, ${shortDate(iso)}</option>`).join("")}</select></label><label>Left at <select id="lhour">${hours(5, 22, 12)}</select></label></div><label>Time out <select id="llen"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option></select></label>${answers("other").replace('data-log="skip">I did not go', 'data-log="cancel">Cancel')}`;
+  $("ask").innerHTML = `<h2>Log a trip</h2><div class="pair"><label>Day <select id="lday">${days.map((iso) => `<option value="${iso}">${weekday(iso, "short")}, ${shortDate(iso)}</option>`).join("")}</select></label><label>Left at <select id="lhour">${hours(5, 22, 12)}</select></label></div><label>Time out <select id="llen"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option></select></label><p id="lerr" class="error" role="alert" hidden>That trip has not ended yet. Pick an earlier time.</p>${answers("other").replace('data-log="skip">I did not go', 'data-log="cancel">Cancel')}`;
   $("ask").scrollIntoView({ block: "center" });
   $("lday").focus();
 });
 $("add").addEventListener("submit", (ev) => {
   ev.preventDefault();
+  if (!$("ename").value.trim()) return $("ename").focus();
   state.errands.push({ id: crypto.randomUUID?.() ?? String(Math.random()), name: $("ename").value.trim(), date: $("eday").value, hour: +$("ehour").value, hours: +$("elen").value, flex: +$("eflex").value });
   $("ename").value = "";
   undoLog = null;
@@ -321,11 +337,10 @@ function calendar({ e, at }) {
 
 $("print").onclick = () => {
   const v = view(), d = Math.max(0, Math.min(13, v.today)), q = interval(v.model, d);
-  const words = { none: "none", tingle: "tingling, numbness or pain", throat: "breathing, swallowing, jaw or chest" };
-  $("sheet").innerHTML = `<h1>Cold symptoms since my infusion</h1><p>Infusion: ${shortDate(state.infusion)}. Printed ${shortDate(now().date)}.${example ? " Example with a made-up patient." : ""}</p>
-  <h2>Trips I logged</h2><table><tr><th>Date</th><th>Days after infusion</th><th>Time</th><th>Felt like</th><th>Symptoms</th></tr>${state.logs.map((l) => `<tr><td>${shortDate(l.date)}</td><td>${l.day}</td><td>${clock(l.hour)}, ${l.hours} h</td><td>${temp(l.feels)}</td><td>${words[l.kind] ?? (l.reacted ? "yes" : "none")}</td></tr>`).join("")}</table>
+  $("sheet").innerHTML = `<h1>Cold symptoms after my infusions</h1><p>Last infusion: ${shortDate(state.infusion)}. Printed ${shortDate(now().date)}.${example ? " Example with a made-up patient." : ""}</p>
+  <h2>Trips I logged</h2><table><tr><th>Infusion</th><th>Trip</th><th>Days after</th><th>Time</th><th>Felt like</th><th>Symptoms</th></tr>${state.logs.map((l) => `<tr><td>${shortDate(l.infusion)}</td><td>${shortDate(l.date)}</td><td>${l.day}</td><td>${clock(l.hour)}, ${l.hours} h</td><td>${temp(l.feels)}</td><td>${words[l.kind]}</td></tr>`).join("")}</table>
   ${state.logs.length ? `<p>Pattern in these logs: symptoms become as likely as not between ${temp(q.low)} and ${temp(q.high)} feels-like. This is a statistical estimate, not a clinical measure.</p>` : ""}
-  <h2>Questions to ask</h2><ul><li>Are these symptoms what you expect at this point in my treatment?</li><li>How long did they last, and should that change anything?</li><li>Which symptoms should make me call before the next visit?</li></ul><p>The patient information for oxaliplatin says: "${REPORT}"</p>`;
+  <h2>Questions to ask</h2><ul><li>Are these symptoms what you expect at this point in my treatment?</li><li>How long did they last, and should that change anything?</li><li>Which symptoms should make me call before the next visit?</li><li>What if cold still bothers me more than two weeks after an infusion?</li></ul><p>The patient information for oxaliplatin says: "${REPORT}"</p>`;
   window.print();
 };
 
@@ -369,7 +384,13 @@ $("setup").addEventListener("submit", async (ev) => {
   btn.textContent = "Getting the forecast…";
   try {
     const weather = await getWeather(picked);
-    if (state.infusion !== $("infusion").value) state.errands = [];
+    const date = $("infusion").value, shift = state.infusion ? dayNumber(date) - dayNumber(state.infusion) : 0;
+    if (shift) {
+      // a small change is a corrected date, so this cycle's logs move with it; a big one is the next cycle
+      if (Math.abs(shift) < 7) for (const l of state.logs) if (l.infusion === state.infusion) Object.assign(l, { infusion: date, day: l.day - shift });
+      state.errands = state.errands.filter((e) => dayNumber(e.date) >= dayNumber(date) && dayNumber(e.date) < dayNumber(date) + CYCLE_DAYS);
+      for (const e of state.errands) if (e.chosen != null) e.chosen -= shift * 24;
+    }
     Object.assign(state, { infusion: $("infusion").value, place: picked, open: +$("open").value, close: +$("close").value, weather });
     render();
     scrollTo(0, 0);
@@ -386,8 +407,10 @@ $("openSetup").onclick = () => {
   $("close").value = state.close;
   $("welcome").hidden = false;
   $("app").hidden = true;
+  $("back").hidden = false;
   $("infusion").focus();
 };
+$("back").onclick = render;
 
 // ---------- example
 $("example").onclick = async () => {

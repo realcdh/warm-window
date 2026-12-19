@@ -5,7 +5,7 @@ import { coldest } from "../js/engine.js";
 
 const weather = { ...JSON.parse(readFileSync(process.argv[2])), fetched: Date.parse("2026-12-20T15:00Z") };
 const at = (date, hour) => Math.round((Date.parse(date + "T00:00Z") - Date.parse(weather.start + "T00:00Z")) / 36e5) + hour;
-const trip = (name, date, hour, hours, kind) => ({ name, date, hour, hours, day: Math.round(at(date, 0) / 24) - Math.round(at("2026-12-04", 0) / 24), feels: coldest(weather.feels, at(date, hour), hours), reacted: kind !== "none", kind });
+const trip = (name, date, hour, hours, kind) => ({ name, date, hour, hours, day: Math.round(at(date, 0) / 24) - Math.round(at("2026-12-04", 0) / 24), feels: coldest(weather.feels, at(date, hour), hours), reacted: kind !== "none", kind, infusion: "2026-12-04" });
 const errand = (id, name, date, hour, hours, flex) => ({ id, name, date, hour, hours, flex });
 const state = {
   place: { name: "Minneapolis, Minnesota, US", lat: 45, lon: -93.3 },
@@ -25,7 +25,7 @@ const state = {
   errands: [
     errand("e1", "Pharmacy pickup", "2026-12-21", 8, 1, 1),
     errand("e2", "School concert", "2026-12-23", 16, 2, -1),
-    errand("e3", "Groceries", "2026-12-25", 9, 2, 1),
+    errand("e3", "Family visit", "2026-12-25", 9, 2, 1),
     errand("e4", "Haircut", "2026-12-30", 9, 1, 1),
   ],
 };

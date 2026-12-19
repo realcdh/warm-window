@@ -4,7 +4,7 @@ Plans winter errands for people on oxaliplatin, and learns how much cold each pe
 
 Oxaliplatin is given for colon and rectal cancer. After an infusion, cold air and cold metal can set off tingling, numbness or pain in the hands, mouth and throat. The FDA label says this acute neuropathy appears within hours to two days, resolves within 14 days, often comes back with the next dose, and was seen in about 56% of patients given oxaliplatin with fluorouracil and leucovorin.
 
-It is worse in winter. At a Danish hospital, 17 of 31 patients (55%) starting this treatment in winter already had their oxaliplatin dose changed by the second cycle, against 4 (13%) in summer ([Altaf et al., 2014](https://pubmed.ncbi.nlm.nih.gov/25012613/)).
+It is worse in winter. At a Danish hospital, 17 of 31 winter patients (55%) already had their oxaliplatin dose modified in the second cycle, against 4 patients (13%) in summer ([Altaf et al., 2014](https://pubmed.ncbi.nlm.nih.gov/25012613/)).
 
 Patients have two tools today. A leaflet says to avoid the cold. A weather app shows the temperature. Neither can say whether Tuesday at 11 is better than Monday at 8 for this person, or how cold is too cold for them. Warm Window answers both. Phone-based symptom reporting during oxaliplatin treatment has been tried in a Swedish study ([Drott et al., 2018](https://pubmed.ncbi.nlm.nih.gov/30339148/)); we found no tool that joins those reports to a forecast.
 
@@ -42,11 +42,13 @@ where `T` is the coldest feels-like hour of the trip and `day` counts from the i
 
 The cold line for a day is the lowest temperature at which the averaged chance is 20% or less, with forecast error added in. With no logs the prior is wide, the line sits high, and the app looks for the least cold hour. As logs come in, it moves you less.
 
+Two rules sit on top of the model. The line cannot drop below the starting guess until four trips are logged, so one lucky trip cannot lower it. After a log with trouble breathing, trouble swallowing, or a tight jaw or chest, the line cannot drop again in that cycle, and the app shows when to get emergency help.
+
 The code is in [`js/engine.js`](js/engine.js). The evaluation imports that same file.
 
 ## Results
 
-**Read this first.** The weather and the forecasts are real. The patients in the second table are simulated. Nothing here shows a benefit in real patients.
+**Read this first.** The forecasts are the ones that were published. They are scored against Open-Meteo's later weather-model values, not against weather stations. The patients in the second table are simulated. Nothing here shows a benefit in real patients.
 
 Forecasts are what Open-Meteo published one to three days ahead for 20 cities. Forecast error was measured on winter 2024-25, and the tables use winter 2025-26. Each errand is planned two evenings before, may move by one day either way, and must fit between 8 am and 6 pm.
 
@@ -69,15 +71,17 @@ Moving an errand to 1 pm barely helps. Being willing to change the day does.
 | Warmest time within a day | 36.8% | 97.3% | 18.9 h |
 | Near-warmest, smallest move | 37.2% | 91.1% | 16.7 h |
 | Fixed line at 0 °C | 38.9% | 66.9% | 12.1 h |
-| **Warm Window** | **38.6%** | **59.9%** | **10.8 h** |
+| **Warm Window** | **38.5%** | **60.8%** | **11.1 h** |
 
-Against going as planned, that is 11.7 points fewer trips with symptoms (95% interval 9.4 to 13.8, resampling cities).
+Against going as planned, that is 11.8 points fewer trips with symptoms (95% interval 9.4 to 13.9, resampling cities).
+
+The simulated patients follow the same kind of model the app learns, so this table is a favourable test. The last point below uses patients who do not.
 
 What the table does not flatter:
 
-- Always chasing the warmest hour gives slightly fewer symptoms than Warm Window, by 1.3 to 1.8 points. Warm Window's gain is that it disturbs 60% of errands and not 91 to 97%.
-- A fixed line at 0 °C does as well on symptoms. The learned line pays off for people who tolerate cold: 7.0 hours of moving per errand against 12.0, with 14.1% of trips bringing symptoms against 12.9%.
-- When simulated patients do not follow the model (a hard threshold, faster easing, one log in ten wrong), the result holds at 38.5% against 49.0%. The app's 80% range is then too narrow: it contains the true value about 65% of the time after six cycles.
+- Always chasing the warmest hour gives slightly fewer symptoms than Warm Window, by 1.3 to 1.7 points. Warm Window's gain is that it disturbs 61% of errands and not 91 to 97%.
+- A fixed line at 0 °C does as well on symptoms. The learned line pays off for people who tolerate cold: 7.4 hours of moving per errand against 12.0, with 14.1% of trips bringing symptoms against 12.9%. The most sensitive third gets moved more (14.2 hours against 12.0) and still has symptoms on 64% of trips.
+- When simulated patients do not follow the model (a hard threshold, faster easing, one log in ten wrong), symptoms still fall, to 38.4% from 49.0%. But the saving over a fixed 0 °C line all but vanishes: 11.9 hours of moving against 12.1 (95% interval of the difference -0.9 to +0.6). Learning the line is worth it only to the extent that people behave roughly like the model. The app's 80% range is then too narrow: it contains the true value about 64% of the time after six cycles.
 
 The full output is in [`eval/results.json`](eval/results.json).
 
@@ -86,6 +90,8 @@ The full output is in [`eval/results.json`](eval/results.json).
 - Not medical advice, and not tested with patients. It never suggests changing a dose or a treatment date.
 - Feels-like temperature covers air and wind. It says nothing about a cold door handle or a freezer, so the glove advice stays on screen.
 - The range of simulated sensitivities is an assumption. No published distribution was found to copy.
+- Sensitivity may change as treatment adds up. The model assumes each cycle starts the same.
+- Symptoms that last more than two weeks are a different problem, and the app only says to call the care team.
 - Forecasts beyond seven days get the seven-day error, which is too optimistic.
 - The grid allows 20% as its target everywhere. Some people will want less.
 

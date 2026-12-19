@@ -22,7 +22,7 @@
 <main id="welcome" hidden>
   <div class="intro">
     <h1>On oxaliplatin, cold can hurt. Pick a better hour to go out.</h1>
-    <p>After each infusion, cold air and cold metal can set off tingling in the hands, mouth and throat for up to two weeks. Tell Warm Window when your infusion was and what you need to do. It finds the smallest change to your plans that keeps you out of the worst cold, and learns from how each trip went.</p>
+    <p>After each infusion, cold air and cold metal can set off tingling in the hands, mouth and throat for up to two weeks. Tell Warm Window when your infusion was and what you need to do. It finds the smallest change to your plans that keeps you out of the worst cold. From how each trip went, it learns how cold is too cold for you: your cold line.</p>
     <p><button id="example" type="button" class="main">Try it with an example patient</button></p>
   </div>
   <form id="setup" class="card">
@@ -35,8 +35,8 @@
       <label>Back home by <select id="close"></select></label>
     </div>
     <p id="setupError" class="error" role="alert" hidden></p>
-    <button class="main" type="submit">Show my two weeks</button>
-    <p class="fine">No account. Your dates, errands and logs stay in this browser. Only a rounded map position goes to the weather service.</p>
+    <button class="main" type="submit">Show my two weeks</button> <button class="plain" type="button" id="back" hidden>Back</button>
+    <p class="fine">No account. Your dates, errands and logs stay in this browser. Only the city you type and a rounded map position go to the weather service.</p>
   </form>
   <div id="preview" aria-hidden="true"></div>
 </main>

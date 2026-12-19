@@ -5,7 +5,7 @@
 // The patients in Part 3 are simulated. Nothing here measures a health outcome.
 import { readFileSync, writeFileSync } from "node:fs";
 import cities from "./cities.js";
-import { learn, chance, coldLine, coldest, suggest, interval, forecastSd } from "../js/engine.js";
+import { learn, chance, coldLine, coldest, suggest, interval, forecastSd, safeLine } from "../js/engine.js";
 
 const load = (city, winter) => JSON.parse(readFileSync(new URL(`./data/${city.replace(" ", "_")}_${winter}.json`, import.meta.url)));
 const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
@@ -180,7 +180,11 @@ function simulate(kind) {
           let pick;
           if (policies[name]) pick = policies[name](e, f);
           else if (name === "fixed line at 0 C") pick = suggest(e, f, model, { ...opts, lines: new Proxy({}, { get: () => 0 }) });
-          else pick = suggest(e, f, model, opts);
+          else {
+            const lines = {};
+            for (let d = p - FLEX; d <= p + FLEX; d++) lines[d] = safeLine(logs, model, d, forecastSd(d - opts.today));
+            pick = suggest(e, f, model, { ...opts, lines });
+          }
           const feels = coldest(truth, pick.index, e.hours);
           const day = Math.floor(pick.index / 24);
           const reacted = e.u < who.p(feels, day); // same random draw for every policy

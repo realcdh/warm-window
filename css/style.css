@@ -99,3 +99,7 @@ footer{padding:1.2rem clamp(1rem,4vw,3rem) 2.4rem;display:grid;gap:.4rem;font-si
   #sheet th,#sheet td{border:1px solid #777;padding:.25rem .5rem;text-align:left}
   #sheet h1{font-size:18pt;margin-bottom:.4rem}#sheet h2{font-size:13pt;margin:1rem 0 .3rem}
 }
+.mine{margin-top:.9rem}
+.mine summary{cursor:pointer;font-weight:600}
+.mine ul{margin:.5rem 0 .8rem;padding-left:1.1rem;font-size:.9rem}
+.mine li button{background:none;border:0;padding:.3rem;color:var(--blue);text-decoration:underline;cursor:pointer}

@@ -57,6 +57,8 @@ export function learn(logs = []) {
   return cells.filter((c) => c.w > 1e-7);
 }
 
+const PRIOR = learn([]);
+
 /** Chance of symptoms at feels-like T on cycle day d, averaged over what we don't know yet.
  *  sd widens the curve for forecast error (logistic-normal approximation). */
 export function chance(model, T, day, sd = 0) {
@@ -78,6 +80,18 @@ export function coldLine(model, day, sd = 0, target = TARGET) {
     else hi = mid;
   }
   return hi;
+}
+
+/** The line the app acts on: the learned line, held back in two cases.
+ *  1. Before MIN_LOGS logs it never drops below the starting guess, so one lucky trip cannot lower it.
+ *  2. After trouble breathing, swallowing or a tight jaw or chest, it cannot drop again in that cycle. */
+export const MIN_LOGS = 4;
+export function safeLine(logs, model, day, sd = 0, infusion = null) {
+  let line = coldLine(model, day, sd);
+  if (logs.length < MIN_LOGS) line = Math.max(line, coldLine(PRIOR, day, sd));
+  const k = logs.findLastIndex((l) => l.severe && l.infusion === infusion);
+  if (k >= 0) line = Math.max(line, coldLine(learn(logs.slice(0, k + 1)), day, sd));
+  return line;
 }
 
 /** 80 % interval and median of the coin-flip temperature on cycle day d. */
@@ -107,14 +121,14 @@ export function coldest(series, i, hours) {
  * errand: { index, hours, flexDays } - index is the planned start, in hours from `series[0]`,
  *         where series[0] is local midnight of infusion day (cycle day 0).
  * opts:   { open, close } allowed local hours; { now } earliest usable hour index;
- *         { sdFor(dayAhead) }, { today } cycle day the plan is made on.
+ *         { busy } hour ranges [start, end] already taken; { sdFor(dayAhead) }, { today } cycle day the plan is made on.
  * Rule:   1. If the planned time already clears the line, keep it.
  *         2. Otherwise take the smallest move that clears the line.
  *         3. If nothing clears it, take the smallest move within half a degree of the best
  *            margin, but only when it gains at least one degree.
  */
 export function suggest(errand, series, model, opts = {}) {
-  const { open = 8, close = 18, now = 0, today = 0, sdFor = forecastSd, lines = {} } = opts;
+  const { open = 8, close = 18, now = 0, today = 0, sdFor = forecastSd, lines = {}, busy = [] } = opts;
   const { index, hours, flexDays = 1 } = errand;
   const day0 = Math.floor(index / 24);
   const lineOn = (d) => (lines[d] ??= coldLine(model, d, sdFor(d - today)));
@@ -132,7 +146,7 @@ export function suggest(errand, series, model, opts = {}) {
     if (d < 0) continue;
     for (let h = open; h + hours <= close; h++) {
       const i = d * 24 + h;
-      if (i < now) continue;
+      if (i < now || busy.some(([a, b]) => i < b && i + hours > a)) continue;
       const c = cand(i);
       if (c) all.push(c);
     }

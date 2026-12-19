@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { learn, chance, coldLine, interval, coldest, suggest } from "../js/engine.js";
+import { learn, chance, coldLine, interval, coldest, suggest, safeLine } from "../js/engine.js";
 
 const flat = (c) => new Array(14 * 24).fill(c);
 
@@ -56,4 +56,26 @@ test("never suggests the past, a closed hour, a day before infusion, or a fixed 
   }
   const s = suggest({ index: 24 + 9, hours: 2, flexDays: 2 }, x, learn([]), { open: 8, close: 18 });
   assert.ok(s.index >= 8 && s.index + 2 <= 18);
+});
+test("one lucky trip does not lower the line", () => {
+  const logs = [{ feels: -20, day: 2, reacted: false }];
+  assert.equal(safeLine(logs, learn(logs), 3), coldLine(learn([]), 3));
+  const many = Array.from({ length: 5 }, (_, k) => ({ feels: -12 + k, day: 2 + k, reacted: false }));
+  assert.ok(safeLine(many, learn(many), 3) < coldLine(learn([]), 3));
+});
+test("after a severe symptom the line cannot drop again in that cycle", () => {
+  const bad = { feels: 2, day: 2, reacted: true, severe: true, infusion: "a" };
+  const good = (n) => Array.from({ length: n }, (_, k) => ({ feels: -4, day: 4 + k, reacted: false, infusion: "a" }));
+  const logs = [bad, ...good(5)];
+  assert.equal(safeLine(logs, learn(logs), 10, 0, "a"), coldLine(learn([bad]), 10));
+  assert.ok(safeLine(logs, learn(logs), 10, 0, "b") < coldLine(learn([bad]), 10));
+});
+test("two errands never get the same hour", () => {
+  const x = flat(-12);
+  for (let h = 12; h <= 16; h++) x[48 + h] = 3;
+  const lines = Object.fromEntries([...Array(14).keys()].map((d) => [d, 0]));
+  const e = { index: 48 + 9, hours: 1, flexDays: 0 };
+  const a = suggest(e, x, learn([]), { lines });
+  const b = suggest(e, x, learn([]), { lines, busy: [[a.index, a.index + 1]] });
+  assert.equal(b.index, a.index + 1);
 });
