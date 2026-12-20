@@ -64,6 +64,8 @@ Moving an errand to 1 pm barely helps. Being willing to change the day does.
 
 800 simulated patients, six cycles, 28,800 trips per rule:
 
+![Trips with symptoms and errands moved, by rule](docs/results.png)
+
 | Rule | Trips with symptoms | Errands moved | Average move |
 |---|---|---|---|
 | Go as planned | 50.2% | 0% | 0 h |
